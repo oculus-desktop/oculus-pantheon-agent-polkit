@@ -11,11 +11,12 @@
   <summary>Approve or deny access to administrative powers</summary>
   <description>
     <p>The authentication agent appears whenever an application wants to request permission to use administrative powers.</p>
+    <p>Based on upstream work by elementary, Inc.</p>
   </description>
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/elementary/pantheon-agent-polkit/8.1.0/data/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-pantheon-agent-polkit/HEAD/data/screenshot.png</image>
     </screenshot>
   </screenshots>
 
@@ -25,17 +26,14 @@
     <binary>io.elementary.desktop.agent-polkit</binary>
   </provides>
 
-  <url type="bugtracker">https://github.com/elementary/pantheon-agent-polkit/issues</url>
-  <url type="donation">https://elementary.io/get-involved#funding</url>
-  <url type="help">https://github.com/elementary/pantheon-agent-polkit/discussions/categories/q-a</url>
-  <url type="homepage">https://elementary.io/</url>
-  <url type="translate">https://l10n.elementary.io/engage/desktop/</url>
+  <url type="bugtracker">https://github.com/oculus-desktop/os-image/issues</url>
+  <url type="help">https://oculusdesktop.com/help</url>
+  <url type="homepage">https://oculusdesktop.com/</url>
 
-  <developer id="org.elementaryos">
-    <name>elementary, Inc.</name>
+  <developer id="com.oculusdesktop">
+    <name>Oculus Desktop Project</name>
   </developer>
-  <project_group>elementary</project_group>
-  <update_contact>contact_at_elementary.io</update_contact>
+  <project_group>Oculus Desktop</project_group>
 
   <releases>
     <release version="8.1.0" date="2026-08-05" urgency="medium">
@@ -45,8 +43,8 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/pantheon-agent-polkit/issues/105">Autostart using systemd instead of gnome-session</issue>
-        <issue url="https://github.com/elementary/pantheon-agent-polkit/issues/109">Consistent authentication dialogs</issue>
+        <issue>Autostart using systemd instead of gnome-session</issue>
+        <issue>Consistent authentication dialogs</issue>
       </issues>
     </release>
 
@@ -57,8 +55,8 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/pantheon-agent-polkit/issues/66">Toggle password visibility</issue>
-        <issue url="https://github.com/elementary/pantheon-agent-polkit/issues/89">a window can steal focus from keyring login dialog</issue>
+        <issue>Toggle password visibility</issue>
+        <issue>a window can steal focus from keyring login dialog</issue>
       </issues>
     </release>
 
