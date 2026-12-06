@@ -14,6 +14,7 @@ public sealed class Ag.GcrPasswordDialog : Granite.MessageDialog, PantheonWaylan
     public unowned string password { get { return password_entry.text; } }
 
     private Gtk.PasswordEntry password_entry;
+    private Gtk.CheckButton? choice_check;
 
     public GcrPasswordDialog (Gcr.Prompt prompt) {
         Object (prompt: prompt);
@@ -48,7 +49,24 @@ public sealed class Ag.GcrPasswordDialog : Granite.MessageDialog, PantheonWaylan
         credentials_box.append (password_entry);
         credentials_box.append (feedback_revealer);
 
+        // The "remember" choice (gcr-ssh-agent: "Automatically unlock this key whenever I'm logged in").
+        // Callers only store the password in the Secret Service when it is ticked, so without this
+        // checkbox SSH key passphrases would be asked for again at every login.
+        // Oculus: ticked by default so the first prompt saves the passphrase.
+        if (prompt.choice_label != null && prompt.choice_label != "") {
+            choice_check = new Gtk.CheckButton.with_label (prompt.choice_label) {
+                active = true
+            };
+            credentials_box.append (choice_check);
+        }
+
         custom_bin.append (credentials_box);
+
+        response.connect ((response_id) => {
+            if (choice_check != null) {
+                prompt.choice_chosen = choice_check.active && response_id == Gtk.ResponseType.APPLY;
+            }
+        });
 
         add_button (prompt.cancel_label, Gtk.ResponseType.CANCEL);
 
