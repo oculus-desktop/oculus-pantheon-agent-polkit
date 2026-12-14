@@ -25,6 +25,7 @@ executable(
     'src/GcrPasswordDialog.vala',
     'src/GcrPrompt.vala',
     'src/Agent.vala',
+    'src/FamilyAsk.vala',
     'src/PolkitDialog.vala',
     'src' / 'PortalDialog.vala',
     'src/Interfaces.vala',

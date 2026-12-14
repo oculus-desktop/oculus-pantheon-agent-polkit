@@ -3,3 +3,4 @@ src/Application.vala
 src/Interfaces.vala
 src/PolkitDialog.vala
 src/PortalDialog.vala
+src/FamilyAsk.vala

@@ -39,12 +39,14 @@ public class Ag.PolkitDialog : PortalDialog {
     private unowned List<Polkit.Identity?>? idents;
     private string cookie;
     private bool canceling = false;
+    private bool finished = false;
 
     private Gtk.Revealer feedback_revealer;
     private Gtk.Label password_label;
     private Gtk.Label password_feedback;
     private Gtk.PasswordEntry password_entry;
     private Gtk.ComboBox idents_combo;
+    private FamilyAsk family_ask;
 
     public PolkitDialog (string message, string icon_name, string _cookie,
                          List<Polkit.Identity?>? _idents, GLib.Cancellable _cancellable) {
@@ -93,6 +95,10 @@ public class Ag.PolkitDialog : PortalDialog {
         credentials_box.append (idents_combo);
         credentials_box.append (password_entry);
         credentials_box.append (feedback_revealer);
+
+        family_ask = new FamilyAsk (cookie);
+        family_ask.approved.connect (on_parent_approved);
+        credentials_box.append (family_ask);
 
         secondary_icon = new ThemedIcon ("dialog-password");
 
@@ -211,6 +217,14 @@ public class Ag.PolkitDialog : PortalDialog {
         pk_session.response (password_entry.get_text ());
     }
 
+    /* `done` resumes the agent, which may happen only once */
+    private void finish () {
+        if (!finished) {
+            finished = true;
+            done ();
+        }
+    }
+
     private void cancel () {
         canceling = true;
         if (pk_session != null) {
@@ -221,7 +235,18 @@ public class Ag.PolkitDialog : PortalDialog {
         was_canceled = true;
 
         canceling = false;
-        done ();
+        family_ask.close ();
+        finish ();
+    }
+
+    /* The family service has answered polkit already: end our own attempt without it counting as a failure */
+    private void on_parent_approved () {
+        var session = pk_session;
+        deselect_session ();
+        if (session != null) {
+            session.cancel ();
+        }
+        finish ();
     }
 
     private void on_ident_changed () {
@@ -252,7 +277,8 @@ public class Ag.PolkitDialog : PortalDialog {
             select_session ();
             return;
         } else {
-            done ();
+            family_ask.close ();
+            finish ();
         }
         sensitive = true;
     }
