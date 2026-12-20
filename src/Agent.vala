@@ -31,7 +31,7 @@ namespace Ag {
                 return false;
             }
 
-            var dialog = new PolkitDialog (message, icon_name, cookie, identities, cancellable);
+            var dialog = new PolkitDialog (message, icon_name, details, cookie, identities, cancellable);
             dialog.done.connect (() => initiate_authentication.callback ());
 
             dialog.present ();

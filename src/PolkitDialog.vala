@@ -48,7 +48,7 @@ public class Ag.PolkitDialog : PortalDialog {
     private Gtk.ComboBox idents_combo;
     private FamilyAsk family_ask;
 
-    public PolkitDialog (string message, string icon_name, string _cookie,
+    public PolkitDialog (string message, string icon_name, Polkit.Details details, string _cookie,
                          List<Polkit.Identity?>? _idents, GLib.Cancellable _cancellable) {
         idents = _idents;
         cookie = _cookie;
@@ -57,6 +57,8 @@ public class Ag.PolkitDialog : PortalDialog {
 
         title = _("Authentication Required");
         secondary_text = message;
+        // Oculus Desktop: an app's access is drawn from its parts (oculus-app-services), in our words around the app's
+        var access = app_access (details);
 
         password_entry = new Gtk.PasswordEntry () {
             activates_default = true,
@@ -92,6 +94,9 @@ public class Ag.PolkitDialog : PortalDialog {
         idents_combo.set_id_column (1);
 
         var credentials_box = new Gtk.Box (VERTICAL, 6);
+        if (access != null) {
+            credentials_box.append (access);
+        }
         credentials_box.append (idents_combo);
         credentials_box.append (password_entry);
         credentials_box.append (feedback_revealer);
@@ -126,6 +131,71 @@ public class Ag.PolkitDialog : PortalDialog {
                     break;
             }
         });
+    }
+
+    /* The box for a prompt the app services host described, replacing the plain message; null for any other. polkit
+     * takes such details from root alone, so they are the host's. */
+    private Gtk.Widget? app_access (Polkit.Details details) {
+        var app = details.lookup ("oculus.app-name");
+        var name = details.lookup ("oculus.grant-name");
+        if (app == null || name == null) {
+            return null;
+        }
+        secondary_text = _("%s asks for access.").printf (app);
+
+        var box = new Gtk.Box (VERTICAL, 3) {
+            margin_bottom = 6
+        };
+        box.append (access_line (_("The app says: %s. %s").printf (name,
+                                                                   details.lookup ("oculus.grant-description"))));
+        var capabilities = details.lookup ("oculus.capabilities") ?? "";
+        if (capabilities != "") {
+            box.append (access_line (_("It will be able to:")));
+            foreach (unowned var entry in capabilities.split ("\n")) {
+                var parts = entry.split ("\t", 2);
+                if (parts.length == 2) {
+                    box.append (access_line ("• %s (%s)".printf (power (parts[0], parts[1]), parts[0])));
+                }
+            }
+        }
+        if (details.lookup ("oculus.keeps") == "yes") {
+            var keeps = access_line (_("This app will keep this access and won’t ask again until you remove it in Security & Privacy."));
+            keeps.add_css_class (Granite.CssClass.WARNING);
+            box.append (keeps);
+        }
+        return box;
+    }
+
+    private static Gtk.Label access_line (string text) {
+        return new Gtk.Label (text) {
+            wrap = true,
+            max_width_chars = 50,
+            xalign = 0
+        };
+    }
+
+    private static string power (string capability, string words) {
+        switch (capability) {
+            case "CAP_SYS_ADMIN":
+                return _("Do anything an administrator can");
+            case "CAP_SETUID":
+            case "CAP_SETGID":
+                return _("Act as any account, including the administrator");
+            case "CAP_DAC_OVERRIDE":
+                return _("Change files in its folders, whoever they belong to");
+            case "CAP_DAC_READ_SEARCH":
+                return _("Read files in its folders, whoever they belong to");
+            case "CAP_CHOWN":
+                return _("Change who owns files in its folders");
+            case "CAP_FOWNER":
+                return _("Change the permissions of files in its folders");
+            case "CAP_NET_ADMIN":
+                return _("Change how the computer connects to networks");
+            case "CAP_NET_BIND_SERVICE":
+                return _("Offer services on the network");
+            default:
+                return words;
+        }
     }
 
     private void update_idents () {
