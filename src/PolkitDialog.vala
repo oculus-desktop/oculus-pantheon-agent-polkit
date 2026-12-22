@@ -42,7 +42,6 @@ public class Ag.PolkitDialog : PortalDialog {
     private bool finished = false;
 
     private Gtk.Revealer feedback_revealer;
-    private Gtk.Label password_label;
     private Gtk.Label password_feedback;
     private Gtk.PasswordEntry password_entry;
     private Gtk.ComboBox idents_combo;
@@ -354,8 +353,14 @@ public class Ag.PolkitDialog : PortalDialog {
     }
 
     private void on_pk_request (string request, bool echo_on) {
-        if (!request.has_prefix ("Password:")) {
-            password_label.label = request;
+        // Oculus Desktop: pam_oculus_pin (polkit-1 stack, local sessions only) asks "Password or PIN" when the account
+        // has a PIN; the password prompt of the stack behind it asks "Password". Say what the field takes.
+        if (request.has_prefix ("Password or PIN")) {
+            password_entry.placeholder_text = _("Password or PIN");
+            password_entry.tooltip_text = _("Password or PIN");
+        } else {
+            password_entry.placeholder_text = null;
+            password_entry.tooltip_text = null;
         }
     }
 
