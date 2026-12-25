@@ -86,15 +86,7 @@ static void password_refused () {
     // A new attempt starts with an empty field, and the dialog says why after shaking
     assert_true (PolkitAgent.Session.latest != first);
     assert_cmpstr (entry (dialog).text, EQ, "");
-    // Known bug: on_pk_show_error disconnects the shake animation's handler id from the dialog itself, which GLib
-    // reports as a critical. Only that message is let through here; remove this once the dialog is fixed.
-    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
-    var handler = Log.set_handler ("GLib-GObject", LogLevelFlags.LEVEL_CRITICAL, (domain, level, message) => {
-        assert_true ("has no handler with id" in message);
-    });
     wait_for (() => label_containing (dialog, "Authentication failed") != null && dialog.sensitive);
-    Log.remove_handler ("GLib-GObject", handler);
-    Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
     dialog.destroy ();
 }
 

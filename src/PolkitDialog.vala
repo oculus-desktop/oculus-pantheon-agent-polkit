@@ -390,7 +390,7 @@ public class Ag.PolkitDialog : PortalDialog {
                 password_feedback.label = text;
                 sensitive = true;
                 password_entry.grab_focus ();
-                disconnect (iterate);
+                shake.disconnect (iterate);
                 return;
             }
 
