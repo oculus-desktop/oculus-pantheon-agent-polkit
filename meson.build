@@ -51,3 +51,4 @@ executable(
 )
 
 subdir('po')
+subdir('tests')
