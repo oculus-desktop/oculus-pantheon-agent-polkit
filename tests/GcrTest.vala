@@ -96,9 +96,19 @@ static void password_denied () {
     prompt.choice_label = "Unlock automatically";
     prompt.warning = "Wrong password";
     answer (typeof (Ag.GcrPasswordDialog), "Deny", "sesame", true);
-    // What was typed must not reach the app (it gets an empty string rather than the "cancelled" null)
-    assert_cmpstr (ask_password (prompt), EQ, "");
+    // A null password is how the app learns that the person cancelled; what was typed must not reach it
+    assert_null (ask_password (prompt));
     assert_false (prompt.choice_chosen);
+    finish (prompt);
+}
+
+// gnome-keyring asks again on the same prompt after a wrong password
+static void password_again () {
+    var prompt = open_prompt ();
+    answer (typeof (Ag.GcrPasswordDialog), "Unlock", "wrong", null);
+    assert_cmpstr (ask_password (prompt), EQ, "wrong");
+    answer (typeof (Ag.GcrPasswordDialog), "Unlock", "sesame", null);
+    assert_cmpstr (ask_password (prompt), EQ, "sesame");
     finish (prompt);
 }
 
@@ -123,6 +133,7 @@ public static int main (string[] args) {
     var agent = new Ag.GcrAgent ();
     Test.add_func ("/keyring/password", password);
     Test.add_func ("/keyring/password-denied", password_denied);
+    Test.add_func ("/keyring/password-again", password_again);
     Test.add_func ("/keyring/confirmation", confirmation);
     var result = Test.run ();
     agent.unregister (false);

@@ -23,6 +23,7 @@ public sealed class Ag.GcrPrompt : Gcr.Prompt, Object {
     private string? responded_password;
 
     public async Gcr.PromptReply confirm_async (GLib.Cancellable? cancellable) throws GLib.Error {
+        start_asking ();
         confirm_dialog = new GcrConfirmDialog (this);
         confirm_dialog.response.connect ((confirm_dialog, response) => {
             if (user_responded) {
@@ -51,6 +52,7 @@ public sealed class Ag.GcrPrompt : Gcr.Prompt, Object {
     }
 
     public async unowned string password_async (GLib.Cancellable? cancellable) throws GLib.Error {
+        start_asking ();
         password_dialog = new GcrPasswordDialog (this);
         password_dialog.response.connect ((password_dialog, response) => {
             if (user_responded) {
@@ -61,7 +63,7 @@ public sealed class Ag.GcrPrompt : Gcr.Prompt, Object {
                 case Gtk.ResponseType.CANCEL:
                 case Gtk.ResponseType.CLOSE:
                 case Gtk.ResponseType.DELETE_EVENT:
-                    responded_password = "";
+                    responded_password = null;
                     break;
                 default:
                     responded_password = ((GcrPasswordDialog) password_dialog).password;
@@ -76,6 +78,15 @@ public sealed class Ag.GcrPrompt : Gcr.Prompt, Object {
         yield;
 
         return responded_password;
+    }
+
+    // A prompt is asked again, e.g. after a wrong password; the last answer's dialog makes way
+    private void start_asking () {
+        password_dialog?.destroy ();
+        confirm_dialog?.destroy ();
+        password_dialog = null;
+        confirm_dialog = null;
+        user_responded = false;
     }
 
     public override void prompt_close () {
