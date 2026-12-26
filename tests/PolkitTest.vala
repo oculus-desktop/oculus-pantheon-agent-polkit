@@ -28,6 +28,7 @@ public class FakeFamily : Object {
 static FakeFamily family;
 // The dialog only borrows its Cancellable, which in the agent lives as long as the request
 static GenericArray<Cancellable> cancellables;
+static TestDBus test_bus;
 
 static List<Polkit.Identity> identities (bool several = false) {
     var list = new List<Polkit.Identity> ();
@@ -199,7 +200,6 @@ static void asking_a_parent () {
     assert_true (session.cancelled);
     assert_false (dialog.was_canceled);
     dialog.destroy ();
-    family.state = "none";
 }
 
 static void agent () {
@@ -270,42 +270,90 @@ static void portal_dialog () {
     assert_cmpstr (string.joinv (",", responses.data), EQ, "0,1,2");
 }
 
+// Each case gets a family service of its own on a connection of its own, and no polkit session from earlier ones
+private class Fixture {
+    private unowned TestFunc body;
+    private DBusConnection? connection = null;
+
+    public Fixture (TestFunc body) {
+        this.body = body;
+    }
+
+    public void set_up () {
+        family = new FakeFamily ();
+        cancellables = new GenericArray<Cancellable> ();
+        PolkitAgent.Session.latest = null;
+        PolkitAgent.Session.started = 0;
+        try {
+            connection = new DBusConnection.for_address_sync (test_bus.get_bus_address (),
+                DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION);
+            connection.register_object ("/com/oculusdesktop/Family1", family);
+            connection.call_sync (
+                "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                new Variant ("(su)", "com.oculusdesktop.Family1", 0), null, DBusCallFlags.NONE, -1
+            );
+        } catch (Error e) {
+            error (e.message);
+        }
+    }
+
+    public void run () {
+        body ();
+    }
+
+    public void tear_down () {
+        if (connection == null) {
+            return;
+        }
+        destroy_windows ();
+        cancellables = null;
+        try {
+            // Gives up the name with it
+            connection.close_sync ();
+        } catch (Error e) {
+            error (e.message);
+        }
+        connection = null;
+        family = null;
+    }
+}
+
+static GenericArray<Fixture> fixtures;
+
+static void add (TestSuite suite, string name, TestFunc body) {
+    var fixture = new Fixture (body);
+    fixtures.add (fixture);
+    suite.add (new TestCase (name, fixture.set_up, (TestFixtureFunc) fixture.run, fixture.tear_down));
+}
+
 public static int main (string[] args) {
-    // FamilyAsk looks for the family service on the system bus: point that at the test's own session bus
-    unowned var session_bus = Environment.get_variable ("DBUS_SESSION_BUS_ADDRESS");
-    if (session_bus == null) {
+    // FamilyAsk looks for the family service on the system bus, which here is the test's own too
+    var bus = start_private_bus ();
+    if (bus == null) {
         return 77;
     }
-    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", session_bus, true);
-
+    test_bus = bus;
     if (!Gtk.init_check ()) {
+        test_bus.stop ();
         return 77;
     }
     run_tests (ref args);
 
-    family = new FakeFamily ();
-    cancellables = new GenericArray<Cancellable> ();
-    bool owned = false;
-    Bus.own_name (
-        BusType.SYSTEM, "com.oculusdesktop.Family1", BusNameOwnerFlags.NONE,
-        (connection) => {
-            try {
-                connection.register_object ("/com/oculusdesktop/Family1", family);
-            } catch (IOError e) {
-                error (e.message);
-            }
-        },
-        () => owned = true
-    );
-    wait_for (() => owned);
+    fixtures = new GenericArray<Fixture> ();
+    var dialog = new TestSuite ("dialog");
+    add (dialog, "accepted", password_accepted);
+    add (dialog, "refused", password_refused);
+    add (dialog, "dismissed", dismissed);
+    add (dialog, "identities", choosing_who);
+    add (dialog, "app-access", app_access);
+    add (dialog, "ask-a-parent", asking_a_parent);
+    TestSuite.get_root ().add_suite ((owned) dialog);
+    var other = new TestSuite ("agent");
+    add (other, "requests", agent);
+    add (other, "portal-dialog", portal_dialog);
+    TestSuite.get_root ().add_suite ((owned) other);
 
-    Test.add_func ("/dialog/accepted", password_accepted);
-    Test.add_func ("/dialog/refused", password_refused);
-    Test.add_func ("/dialog/dismissed", dismissed);
-    Test.add_func ("/dialog/identities", choosing_who);
-    Test.add_func ("/dialog/app-access", app_access);
-    Test.add_func ("/dialog/ask-a-parent", asking_a_parent);
-    Test.add_func ("/agent", agent);
-    Test.add_func ("/portal-dialog", portal_dialog);
-    return Test.run ();
+    var status = Test.run ();
+    test_bus.stop ();
+    return status;
 }

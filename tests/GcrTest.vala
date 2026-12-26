@@ -124,18 +124,61 @@ static void confirmation () {
     finish (denied);
 }
 
+// Each case gets a prompter of its own, and leaves no dialog behind
+private class Fixture {
+    private unowned TestFunc body;
+    private Ag.GcrAgent? agent = null;
+
+    public Fixture (TestFunc body) {
+        this.body = body;
+    }
+
+    public void set_up () {
+        agent = new Ag.GcrAgent ();
+    }
+
+    public void run () {
+        body ();
+    }
+
+    public void tear_down () {
+        if (agent == null) {
+            return;
+        }
+        destroy_windows ();
+        agent.unregister (false);
+        agent = null;
+    }
+}
+
+static GenericArray<Fixture> fixtures;
+
+static void add (TestSuite suite, string name, TestFunc body) {
+    var fixture = new Fixture (body);
+    fixtures.add (fixture);
+    suite.add (new TestCase (name, fixture.set_up, (TestFixtureFunc) fixture.run, fixture.tear_down));
+}
+
 public static int main (string[] args) {
-    if (Environment.get_variable ("DBUS_SESSION_BUS_ADDRESS") == null || !Gtk.init_check ()) {
+    var bus = start_private_bus ();
+    if (bus == null) {
+        return 77;
+    }
+    if (!Gtk.init_check ()) {
+        bus.stop ();
         return 77;
     }
     run_tests (ref args);
 
-    var agent = new Ag.GcrAgent ();
-    Test.add_func ("/keyring/password", password);
-    Test.add_func ("/keyring/password-denied", password_denied);
-    Test.add_func ("/keyring/password-again", password_again);
-    Test.add_func ("/keyring/confirmation", confirmation);
+    fixtures = new GenericArray<Fixture> ();
+    var suite = new TestSuite ("keyring");
+    add (suite, "password", password);
+    add (suite, "password-denied", password_denied);
+    add (suite, "password-again", password_again);
+    add (suite, "confirmation", confirmation);
+    TestSuite.get_root ().add_suite ((owned) suite);
+
     var result = Test.run ();
-    agent.unregister (false);
+    bus.stop ();
     return result;
 }
