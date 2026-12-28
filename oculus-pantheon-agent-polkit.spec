@@ -28,6 +28,7 @@ BuildRequires:  pkgconfig(pantheon-wayland-1)
 BuildRequires:  pkgconfig(polkit-agent-1)
 BuildRequires:  pkgconfig(polkit-gobject-1)
 BuildRequires:  pkgconfig(systemd)
+BuildRequires:  systemd-rpm-macros
 
 %description
 The PolicyKit agent that asks for a password when an app needs administrator
@@ -53,6 +54,15 @@ Oculus Desktop.
 export LANG=C.UTF-8 NO_AT_BRIDGE=1 GTK_A11Y=none GSK_RENDERER=cairo GSETTINGS_BACKEND=memory GDK_BACKEND=x11
 export XDG_RUNTIME_DIR="$(mktemp -d)"
 xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- meson test -C %{_vpath_builddir} --print-errorlogs --timeout-multiplier 3
+
+%post
+%systemd_user_post io.elementary.desktop.agent-polkit.service
+
+%preun
+%systemd_user_preun io.elementary.desktop.agent-polkit.service
+
+%postun
+%systemd_user_postun io.elementary.desktop.agent-polkit.service
 
 %files -f io.elementary.desktop.agent-polkit.lang
 %license COPYING
